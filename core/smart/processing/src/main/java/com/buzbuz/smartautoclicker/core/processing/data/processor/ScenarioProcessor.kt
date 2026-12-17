@@ -223,6 +223,12 @@ internal class ScenarioProcessor(
             operator = event.conditionOperator,
             conditions = event.conditions,
         )
+        if (event.name.startsWith("结算") || event.name.startsWith("礼物")) {
+            val details = results.getAllScreenConditionsResults().joinToString(" | ") { r ->
+                "${r.condition.name}:det=${r.haveBeenDetected},ok=${r.isFulfilled},conf=${"%.3f".format(r.confidenceRate)},pos=${r.position?.x},${r.position?.y}"
+            }
+            Log.i("KlickrDiag", "[${event.name}] fulfilled=${results.fulfilled} :: $details")
+        }
         progressListener?.onEventProcessingCompleted(
             event = event,
             fulfilled = results.fulfilled == true,
