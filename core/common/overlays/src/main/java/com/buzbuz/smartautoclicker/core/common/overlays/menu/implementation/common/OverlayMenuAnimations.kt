@@ -16,6 +16,8 @@
  */
 package com.buzbuz.smartautoclicker.core.common.overlays.menu.implementation.common
 
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.View.MeasureSpec
@@ -58,43 +60,53 @@ internal class OverlayMenuAnimations : Dumpable {
     var hideAnimationIsRunning: Boolean = false
         private set
 
+    private val mainHandler: Handler = Handler(Looper.getMainLooper())
+    private var showTimeoutCallback: Runnable? = null
+    private var hideTimeoutCallback: Runnable? = null
+
     fun startShowAnimation(view: View, overlayView: View? = null, onAnimationEnded: () -> Unit) {
         if (showAnimationIsRunning) return
         showAnimationIsRunning = true
 
         Log.d(TAG, "Start show animation on view ${view} with visibility ${view.visibility}")
 
+        cancelHideAnimation()
+
+        // A previous hide timeout may have left the views fully transparent, and AlphaAnimation is relative to it
+        setViewsAlpha(view, overlayView, 1f)
+
+        // Detached views never run View animations and drop view.postDelayed runnables until attached
+        if (!view.isAttachedToWindow) {
+            Log.w(TAG, "View is not attached to window, finishing show animation immediately")
+            showAnimationIsRunning = false
+            onAnimationEnded()
+            return
+        }
+
         val timeoutCallback = Runnable {
             Log.w(TAG, "Show animation timeout !")
+            showTimeoutCallback = null
             showAnimationIsRunning = false
             showOverlayMenuAnimation.cancel()
             showOverlayViewAnimation.cancel()
-
-            view.alpha = 1f
-            if (overlayView is ViewGroup && overlayView.childCount == 1) overlayView.children.first().alpha = 1f
-
+            setViewsAlpha(view, overlayView, 1f)
             onAnimationEnded()
         }
-        view.postDelayed(timeoutCallback, 1_000)
+        showTimeoutCallback = timeoutCallback
+        mainHandler.postDelayed(timeoutCallback, ANIMATION_TIMEOUT_MS)
 
         showOverlayMenuAnimation.setListener(
             end = {
                 Log.d(TAG, "Show animation ended")
-                view.removeCallbacks(timeoutCallback)
+                if (showTimeoutCallback === timeoutCallback) {
+                    mainHandler.removeCallbacks(timeoutCallback)
+                    showTimeoutCallback = null
+                }
                 showAnimationIsRunning = false
                 onAnimationEnded()
             }
         )
 
-        if (hideAnimationIsRunning) {
-            Log.d(TAG, "Hide animation is running, stopping it first.")
-            hideOverlayMenuAnimation.cancel()
-            hideOverlayViewAnimation.cancel()
-            hideAnimationIsRunning = false
-        }
-
-        // A previous hide timeout may have left the views fully transparent, and AlphaAnimation is relative to it
-        view.alpha = 1f
         view.measure(MeasureSpec.EXACTLY, MeasureSpec.EXACTLY)
         view.startAnimation(showOverlayMenuAnimation)
         if (overlayView is ViewGroup && overlayView.childCount == 1) {
@@ -111,39 +123,79 @@ internal class OverlayMenuAnimations : Dumpable {
 
         Log.d(TAG, "Start hide animation")
 
+        cancelShowAnimation()
+
+        // Detached views never run View animations and drop view.postDelayed runnables permanently
+        if (!view.isAttachedToWindow) {
+            Log.w(TAG, "View is not attached to window, finishing hide animation immediately")
+            hideAnimationIsRunning = false
+            setViewsAlpha(view, overlayView, 0f)
+            onAnimationEnded()
+            return
+        }
+
         val timeoutCallback = Runnable {
             Log.w(TAG, "Hide animation timeout !")
+            hideTimeoutCallback = null
             hideAnimationIsRunning = false
             hideOverlayMenuAnimation.cancel()
             hideOverlayViewAnimation.cancel()
-
-            view.alpha = 0f
-            if (overlayView is ViewGroup && overlayView.childCount == 1) overlayView.children.first().alpha = 0f
-
+            setViewsAlpha(view, overlayView, 0f)
             onAnimationEnded()
         }
+        hideTimeoutCallback = timeoutCallback
+        mainHandler.postDelayed(timeoutCallback, ANIMATION_TIMEOUT_MS)
 
-        view.postDelayed(timeoutCallback, 1_000)
         hideOverlayMenuAnimation.setListener(
             end = {
                 Log.d(TAG, "Hide animation ended")
-                view.removeCallbacks(timeoutCallback)
+                if (hideTimeoutCallback === timeoutCallback) {
+                    mainHandler.removeCallbacks(timeoutCallback)
+                    hideTimeoutCallback = null
+                }
                 hideAnimationIsRunning = false
                 onAnimationEnded()
             }
         )
 
+        view.startAnimation(hideOverlayMenuAnimation)
+        if (overlayView is ViewGroup && overlayView.childCount == 1) {
+            overlayView.children.first().startAnimation(hideOverlayViewAnimation)
+        }
+    }
+
+    private fun cancelShowAnimation() {
+        showTimeoutCallback?.let {
+            mainHandler.removeCallbacks(it)
+            showTimeoutCallback = null
+        }
         if (showAnimationIsRunning) {
             Log.d(TAG, "Show animation is running, stopping it first.")
-
+            showOverlayMenuAnimation.setListener(end = null)
             showOverlayMenuAnimation.cancel()
             showOverlayViewAnimation.cancel()
             showAnimationIsRunning = false
         }
+    }
 
-        view.startAnimation(hideOverlayMenuAnimation)
+    private fun cancelHideAnimation() {
+        hideTimeoutCallback?.let {
+            mainHandler.removeCallbacks(it)
+            hideTimeoutCallback = null
+        }
+        if (hideAnimationIsRunning) {
+            Log.d(TAG, "Hide animation is running, stopping it first.")
+            hideOverlayMenuAnimation.setListener(end = null)
+            hideOverlayMenuAnimation.cancel()
+            hideOverlayViewAnimation.cancel()
+            hideAnimationIsRunning = false
+        }
+    }
+
+    private fun setViewsAlpha(view: View, overlayView: View?, alpha: Float) {
+        view.alpha = alpha
         if (overlayView is ViewGroup && overlayView.childCount == 1) {
-            overlayView.children.first().startAnimation(hideOverlayViewAnimation)
+            overlayView.children.first().alpha = alpha
         }
     }
 
@@ -159,5 +211,7 @@ internal class OverlayMenuAnimations : Dumpable {
 private const val SHOW_ANIMATION_DURATION_MS = 250L
 /** Duration of the dismiss overlay menu animation. */
 private const val DISMISS_ANIMATION_DURATION_MS = 150L
+/** Timeout fallback duration if an animation never dispatches its end callback. */
+private const val ANIMATION_TIMEOUT_MS = 1_000L
 /** Tag for logs */
 private const val TAG = "OverlayMenuAnimations"
