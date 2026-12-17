@@ -23,8 +23,14 @@ using namespace smartautoclicker;
 void ConditionImage::processNewData(std::unique_ptr<cv::Mat> newData, int targetWidth, int targetHeight) {
     if (!newData || newData->empty()) return;
 
+    // Never alias the transient AndroidBitmap pixel pointer after unlockPixels, and ensure
+    // subsequent cv::resize calls never overwrite an existing Java Bitmap buffer in place.
+    if (this->colorMat.allocator == nullptr) {
+        this->colorMat.release();
+    }
+
     if (newData->cols == targetWidth && newData->rows == targetHeight) {
-        this->colorMat = std::move(*newData);
+        newData->copyTo(this->colorMat);
     } else {
         cv::resize(
                 *newData,
