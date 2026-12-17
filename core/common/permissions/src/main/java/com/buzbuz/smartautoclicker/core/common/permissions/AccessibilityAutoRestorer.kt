@@ -20,6 +20,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
@@ -34,6 +35,10 @@ object AccessibilityAutoRestorer {
     private const val TAG = "A11yAutoRestorer"
     private const val PREFS_NAME = "accessibility_auto_restore"
     private const val KEY_EVER_ENABLED = "ever_enabled"
+    private const val REBIND_COOLDOWN_MS = 3_000L
+
+    @Volatile
+    private var lastWriteUptimeMs: Long = 0L
 
     fun hasPermission(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
@@ -105,6 +110,11 @@ object AccessibilityAutoRestorer {
                 }
             }
 
+            val now = SystemClock.uptimeMillis()
+            if (alreadyPresent && (!forceRebind || now - lastWriteUptimeMs < REBIND_COOLDOWN_MS)) {
+                return true
+            }
+
             if (alreadyPresent && forceRebind) {
                 Settings.Secure.putString(
                     resolver,
@@ -124,6 +134,9 @@ object AccessibilityAutoRestorer {
                 Settings.Secure.ACCESSIBILITY_ENABLED,
                 1,
             )
+            if (updated && enabled) {
+                lastWriteUptimeMs = SystemClock.uptimeMillis()
+            }
             Log.i(
                 TAG,
                 "tryRestore: component=${target.flattenToShortString()} forceRebind=$forceRebind updated=$updated enabled=$enabled",
