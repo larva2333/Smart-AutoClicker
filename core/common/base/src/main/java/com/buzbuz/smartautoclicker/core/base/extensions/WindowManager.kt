@@ -16,6 +16,7 @@
  */
 package com.buzbuz.smartautoclicker.core.base.extensions
 
+import android.app.Dialog
 import android.os.Build
 import android.util.Log
 import android.view.View
@@ -27,12 +28,52 @@ import java.lang.reflect.Field
 fun WindowManager.safeAddView(view: View?, params: WindowManager.LayoutParams?): Boolean {
     if (view == null || params == null) return false
 
+    return tryWithOverlayFallback(
+        label = "view",
+        getType = { params.type },
+        setType = { params.type = it },
+        action = { addView(view, params) },
+    )
+}
+
+fun Dialog.safeShowOverlay(): Boolean {
+    val currentWindow = window
+    if (currentWindow == null) {
+        show()
+        return true
+    }
+    return tryWithOverlayFallback(
+        label = "dialog",
+        getType = { currentWindow.attributes.type },
+        setType = { currentWindow.setType(it) },
+        action = { show() },
+    )
+}
+
+private inline fun tryWithOverlayFallback(
+    label: String,
+    getType: () -> Int,
+    setType: (Int) -> Unit,
+    action: () -> Unit,
+): Boolean {
     return try {
-        addView(view, params)
+        action()
         true
-    } catch (_: WindowManager.BadTokenException) {
-        Log.e(TAG, "Can't add view to window manager, permission is denied !")
-        false
+    } catch (ex: WindowManager.BadTokenException) {
+        if (getType() == WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY) {
+            Log.w(TAG, "TYPE_ACCESSIBILITY_OVERLAY rejected for $label (${ex.message}), falling back to TYPE_APPLICATION_OVERLAY")
+            setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+            try {
+                action()
+                true
+            } catch (fallbackEx: RuntimeException) {
+                Log.e(TAG, "Fallback TYPE_APPLICATION_OVERLAY $label failed", fallbackEx)
+                false
+            }
+        } else {
+            Log.e(TAG, "Can't add $label to window manager, permission is denied !", ex)
+            false
+        }
     }
 }
 

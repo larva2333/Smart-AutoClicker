@@ -28,6 +28,7 @@ import androidx.annotation.StyleRes
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 
 import com.buzbuz.smartautoclicker.core.base.addDumpTabulationLvl
+import com.buzbuz.smartautoclicker.core.base.extensions.safeShowOverlay
 import com.buzbuz.smartautoclicker.core.common.overlays.base.BaseOverlay
 import com.buzbuz.smartautoclicker.core.common.overlays.manager.OverlayManager
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -125,7 +126,7 @@ abstract class OverlayDialog(@StyleRes theme: Int? = null) : BaseOverlay(theme, 
         if (isShown) return
 
         isShown = true
-        dialog?.show()
+        dialog?.safeShowOverlay()
     }
 
     @CallSuper

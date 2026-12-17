@@ -28,6 +28,7 @@ import com.buzbuz.smartautoclicker.core.base.Dumpable
 import com.buzbuz.smartautoclicker.core.base.addDumpTabulationLvl
 import com.buzbuz.smartautoclicker.core.base.di.Dispatcher
 import com.buzbuz.smartautoclicker.core.base.di.HiltCoroutineDispatchers.Main
+import com.buzbuz.smartautoclicker.core.base.extensions.safeShowOverlay
 import com.buzbuz.smartautoclicker.core.common.overlays.base.BaseOverlay
 import com.buzbuz.smartautoclicker.core.display.config.DisplayConfigManager
 import com.buzbuz.smartautoclicker.core.common.overlays.base.Overlay
@@ -77,7 +78,7 @@ class OverlayManager @Inject internal constructor(
 
         fun AlertDialog.showAsOverlay() {
             window?.setType(OVERLAY_WINDOW_TYPE)
-            show()
+            safeShowOverlay()
         }
     }
 

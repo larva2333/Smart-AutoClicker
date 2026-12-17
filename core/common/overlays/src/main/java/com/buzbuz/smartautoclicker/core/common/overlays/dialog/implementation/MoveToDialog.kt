@@ -24,6 +24,7 @@ import android.view.LayoutInflater
 import androidx.annotation.StyleRes
 import androidx.appcompat.app.AlertDialog
 
+import com.buzbuz.smartautoclicker.core.base.extensions.safeShowOverlay
 import com.buzbuz.smartautoclicker.core.common.overlays.R
 import com.buzbuz.smartautoclicker.core.common.overlays.base.BaseOverlay
 import com.buzbuz.smartautoclicker.core.common.overlays.databinding.DialogBaseMoveToBinding
@@ -88,7 +89,7 @@ class MoveToDialog(
         if (isShown) return
 
         isShown = true
-        dialog?.show()
+        dialog?.safeShowOverlay()
 
         viewBinding.fieldMoveToIndex.textField.requestFocus()
     }
