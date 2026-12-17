@@ -18,6 +18,7 @@ package com.buzbuz.smartautoclicker.application
 
 import android.app.Application
 import com.buzbuz.smartautoclicker.ComponentConfig
+import com.buzbuz.smartautoclicker.accessibility.AccessibilityWatchdog
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsManager
 import com.buzbuz.smartautoclicker.core.base.lifecycle.ActivityLifecycleTracker
 import com.google.android.material.color.DynamicColors
@@ -42,5 +43,8 @@ class SmartAutoClickerApplication : Application() {
         }
 
         DynamicColors.applyToActivitiesIfAvailable(this)
+
+        AccessibilityWatchdog.checkAndRestore(this, onlyIfEverEnabled = true)
+        AccessibilityWatchdog.schedule(this)
     }
 }

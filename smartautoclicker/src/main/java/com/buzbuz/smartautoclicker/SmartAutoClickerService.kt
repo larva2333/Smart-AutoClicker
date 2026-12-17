@@ -23,7 +23,9 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
+import com.buzbuz.smartautoclicker.accessibility.AccessibilityWatchdog
 import com.buzbuz.smartautoclicker.core.base.Dumpable
+import com.buzbuz.smartautoclicker.core.common.permissions.AccessibilityAutoRestorer
 import com.buzbuz.smartautoclicker.core.base.data.AppComponentsProvider
 import com.buzbuz.smartautoclicker.core.base.extensions.requestFilterKeyEvents
 import com.buzbuz.smartautoclicker.core.base.extensions.startForegroundMediaProjectionServiceCompat
@@ -94,6 +96,10 @@ class SmartAutoClickerService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
 
+        AccessibilityWatchdog.isServiceConnected = true
+        AccessibilityAutoRestorer.markEverEnabled(this)
+        AccessibilityWatchdog.schedule(this)
+
         qualityMetricsMonitor.onServiceConnected()
         actionExecutor.init(this)
 
@@ -130,6 +136,9 @@ class SmartAutoClickerService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        AccessibilityWatchdog.isServiceConnected = false
+        AccessibilityWatchdog.schedule(this)
+
         localServiceConnection.getLocalService()?.apply {
             stopScenario()
             release()

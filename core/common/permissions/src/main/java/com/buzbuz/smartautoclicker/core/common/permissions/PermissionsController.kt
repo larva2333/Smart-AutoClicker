@@ -19,16 +19,20 @@ package com.buzbuz.smartautoclicker.core.common.permissions
 import android.content.Context
 import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
 
 import com.buzbuz.smartautoclicker.core.common.permissions.model.Permission
+import com.buzbuz.smartautoclicker.core.common.permissions.model.PermissionAccessibilityService
 import com.buzbuz.smartautoclicker.core.common.permissions.ui.PermissionDialogFragment
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 import dagger.hilt.android.scopes.ActivityRetainedScoped
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @ActivityRetainedScoped
@@ -77,6 +81,27 @@ class PermissionsController @Inject constructor() {
         // Take the next permission on the list
         val nextPermission = permissionsRequestedLeft.popFirst()
 
+        // If WRITE_SECURE_SETTINGS is granted, auto-restore accessibility without showing UI
+        if (nextPermission is PermissionAccessibilityService && nextPermission.tryAutoRestore(activity)) {
+            Log.i(TAG, "Auto-restoring accessibility permission via WRITE_SECURE_SETTINGS")
+            activity.lifecycleScope.launch {
+                repeat(30) {
+                    if (nextPermission.checkIfGranted(activity)) {
+                        handleNextPermission(activity)
+                        return@launch
+                    }
+                    delay(50L)
+                }
+                if (nextPermission.checkIfGranted(activity)) {
+                    handleNextPermission(activity)
+                } else {
+                    Log.w(TAG, "Auto-restore did not bind in time, falling back to dialog")
+                    requestPermissionWithDialog(activity, nextPermission)
+                }
+            }
+            return
+        }
+
         // This permission is optional and has already been requested, skip it
         if (nextPermission.isOptionalAndRequestedBefore(activity)) {
             Log.d(TAG, "Skipping already requested permission $nextPermission")
@@ -84,12 +109,16 @@ class PermissionsController @Inject constructor() {
             return
         }
 
-        // Show the dialog and handle the result
-        Log.i(TAG, "show permission dialog for $nextPermission")
-        activity.showPermissionDialogFragment(nextPermission) { isGranted ->
-            Log.i(TAG, "onPermissionDialogResult: $nextPermission isGranted=$isGranted")
+        requestPermissionWithDialog(activity, nextPermission)
+    }
 
-            if (isGranted || nextPermission.isOptional) handleNextPermission(activity)
+    private fun requestPermissionWithDialog(activity: AppCompatActivity, permission: Permission) {
+        // Show the dialog and handle the result
+        Log.i(TAG, "show permission dialog for $permission")
+        activity.showPermissionDialogFragment(permission) { isGranted ->
+            Log.i(TAG, "onPermissionDialogResult: $permission isGranted=$isGranted")
+
+            if (isGranted || permission.isOptional) handleNextPermission(activity)
             else activity.showMandatoryPermissionDeniedDialog()
         }
     }

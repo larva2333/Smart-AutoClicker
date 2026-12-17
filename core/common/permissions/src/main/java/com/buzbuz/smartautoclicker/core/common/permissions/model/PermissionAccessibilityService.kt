@@ -23,6 +23,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import android.util.Log
+import com.buzbuz.smartautoclicker.core.common.permissions.AccessibilityAutoRestorer
 
 /**
  * There is no reliable way to get the accessibility service state due to the multiple possible states across all
@@ -41,6 +42,13 @@ data class PermissionAccessibilityService(
 
     override fun isGranted(context: Context): Boolean =
         isServiceRunning()
+
+    fun tryAutoRestore(context: Context): Boolean {
+        if (isServiceRunning()) return true
+        if (!AccessibilityAutoRestorer.hasPermission(context)) return false
+        val forceRebind = AccessibilityAutoRestorer.isEnabledInSettings(context, componentName)
+        return AccessibilityAutoRestorer.tryRestore(context, componentName, forceRebind = forceRebind)
+    }
 
     override fun onStartRequestFlow(context: Context): Boolean {
         val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)

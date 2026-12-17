@@ -25,6 +25,7 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 
 import com.buzbuz.smartautoclicker.R
+import com.buzbuz.smartautoclicker.accessibility.AccessibilityWatchdog
 import com.buzbuz.smartautoclicker.scenarios.list.ScenarioListFragment
 import com.buzbuz.smartautoclicker.scenarios.list.model.ScenarioListUiState
 import com.buzbuz.smartautoclicker.core.base.extensions.delayDrawUntil
@@ -72,6 +73,8 @@ class ScenarioActivity : AppCompatActivity(), ScenarioListFragment.Listener {
 
     override fun onResume() {
         super.onResume()
+        AccessibilityWatchdog.checkAndRestore(this, onlyIfEverEnabled = false)
+        AccessibilityWatchdog.schedule(this)
         scenarioViewModel.refreshPurchaseState()
     }
 
